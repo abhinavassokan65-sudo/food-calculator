@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HealthLens — Daily Nutrition &amp; Progress Tracker</title>
+  <meta name="description" content="Scan any meal photo, inspect carbs, protein, fats, and vitamins, and record your daily nutrition and wellness progress with a persistent backend." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 14c-8.5 0-15 6.5-15 15 0 10.5 15 21 15 21s15-10.5 15-21c0-8.5-6.5-15-15-15z' fill='none' stroke='%23fff' stroke-width='3.5'/%3E%3Cpath d='M25 29h4.5l2.5-6 3 11 2.5-5H41' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#top" class="brand" aria-label="HealthLens Home">
+          <svg class="brand-logo" viewBox="0 0 48 48" width="42" height="42" aria-hidden="true">
+            <defs>
+              <linearGradient id="healthGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="100%" stop-color="#0284c7" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#healthGrad)" />
+            <path d="M13 18v-3a2 2 0 0 1 2-2h3M30 13h3a2 2 0 0 1 2 2v3M35 30v3a2 2 0 0 1-2 2h-3M18 35h-3a2 2 0 0 1-2-2v-3" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M14 25h4.5l2.8-6.5 3.6 11.5 2.8-5H34" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">HealthLens</span>
+            <span class="brand-sub">Nutrition &amp; Daily Progress</span>
+          </div>
+        </a>
+
+        <div class="header-actions">
+          <div class="profile-switcher">
+            <label for="profileUserInput" class="sr-only">Active Profile</label>
+            <input type="text" id="profileUserInput" list="savedProfilesList" value="Me" aria-label="Profile name" />
+            <datalist id="savedProfilesList"></datalist>
+            <button type="button" id="switchProfileBtn" class="btn btn-secondary btn-sm">Switch</button>
+          </div>
+          <span class="streak-pill" id="headerStreakPill" title="Active logging streak">0d streak</span>
+          <button type="button" id="backupBtn" class="btn btn-outline btn-sm">Backup</button>
+          <button type="button" id="apiKeyBtn" class="btn btn-outline btn-sm">
+            <span class="status-dot" id="apiStatusDot" aria-hidden="true"></span>
+            <span id="apiKeyBtnLabel">API Key Setup</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="main-content">
+      <section class="hero-card">
+        <div class="hero-copy">
+          <span class="pill-badge">Full-Stack Website · SQLite Backend</span>
+          <h1>Snap your meal. Record your daily progress.</h1>
+          <p>
+            Upload a meal photo or use your phone camera. HealthLens identifies every ingredient
+            (e.g. <strong>rice → carbohydrate</strong>, <strong>chicken → protein</strong>), breaks down
+            macro &amp; vitamin percentages, and saves your daily meals, weight, hydration, and trends to your backend database.
+          </p>
+        </div>
+      </section>
+
+      <!-- Accessible Tabs -->
+      <div class="tabs-shell">
+        <div class="tablist" role="tablist" aria-label="HealthLens sections">
+          <button type="button" role="tab" id="tab-scan" aria-selected="true" tabindex="0" data-tab="scan">
+            Scan &amp; Log Meal
+          </button>
+          <button type="button" role="tab" id="tab-today" aria-selected="false" tabindex="-1" data-tab="today">
+            Today's Progress &amp; Check-in
+          </button>
+          <button type="button" role="tab" id="tab-history" aria-selected="false" tabindex="-1" data-tab="history">
+            Progress History &amp; Trends
+          </button>
+        </div>
+
+        <!-- TAB 1: SCAN & LOG -->
+        <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" class="tab-panel">
+          <div class="dashboard-grid">
+            <div class="left-col">
+              <!-- Body Profile Card -->
+              <section class="card profile-card" aria-labelledby="profileHeading">
+                <div class="card-header">
+                  <div>
+                    <h2 id="profileHeading">1. Your Body Profile</h2>
+                    <p class="card-subtitle">Saved in the SQLite backend — enter once, update anytime.</p>
+                  </div>
+                  <button type="button" id="toggleProfileEditBtn" class="btn btn-ghost btn-sm hidden">Edit</button>
+                </div>
+
+                <form id="profileForm" class="profile-form" novalidate>
+                  <div class="unit-toggle" role="group" aria-label="Measurement Units">
+                    <button type="button" class="unit-btn active" data-unit="metric">Metric (cm / kg)</button>
+                    <button type="button" class="unit-btn" data-unit="imperial">Imperial (ft-in / lbs)</button>
+                  </div>
+
+                  <div id="metricInputs" class="input-row">
+                    <div class="field">
+                      <label for="heightCm">Height (cm)</label>
+                      <input type="number" id="heightCm" min="80" max="260" step="0.5" value="172" required />
+                    </div>
+                    <div class="field">
+                      <label for="weightKg">Weight (kg)</label>
+                      <input type="number" id="weightKg" min="25" max="300" step="0.5" value="68" required />
+                    </div>
+                  </div>
+
+                  <div id="imperialInputs" class="input-row hidden">
+                    <div class="field-group-inline">
+                      <div class="field">
+                        <label for="heightFt">Height (ft)</label>
+                        <input type="number" id="heightFt" min="2" max="8" value="5" />
+                      </div>
+                      <div class="field">
+                        <label for="heightIn">Inches</label>
+                        <input type="number" id="heightIn" min="0" max="11" value="8" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="weightLbs">Weight (lbs)</label>
+                      <input type="number" id="weightLbs" min="55" max="660" step="1" value="150" />
+                    </div>
+                  </div>
+
+                  <details class="optional-details">
+                    <summary>Optional refinements (age, sex, activity)</summary>
+                    <div class="input-row three-col">
+                      <div class="field">
+                        <label for="ageInput">Age</label>
+                        <input type="number" id="ageInput" min="10" max="110" value="28" />
+                      </div>
+                      <div class="field">
+                        <label for="sexSelect">Sex</label>
+                        <select id="sexSelect">
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="neutral" selected>Average</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="activitySelect">Activity</label>
+                        <select id="activitySelect">
+                          <option value="1.2">Sedentary</option>
+                          <option value="1.375">Light</option>
+                          <option value="1.55" selected>Moderate</option>
+                          <option value="1.725">Active</option>
+                        </select>
+                      </div>
+                    </div>
+                  </details>
+
+                  <button type="submit" class="btn btn-primary btn-full">Save Height &amp; Weight Targets</button>
+                </form>
+
+                <div id="profileSummary" class="profile-summary hidden">
+                  <div class="bmi-banner">
+                    <div>
+                      <span class="meta-label">Profile</span>
+                      <strong id="summaryHwText">—</strong>
+                    </div>
+                    <div class="bmi-pill" id="summaryBmiPill">BMI —</div>
+                  </div>
+
+                  <div class="targets-grid">
+                    <div class="target-box target-cal">
+                      <span class="target-label">Daily Calories</span>
+                      <strong id="targetCalories">—</strong>
+                      <span class="target-unit">kcal / day</span>
+                    </div>
+                    <div class="target-box target-carb">
+                      <span class="target-label">Carbohydrates</span>
+                      <strong id="targetCarbs">—</strong>
+                      <span class="target-unit">grams / day</span>
+                    </div>
+                    <div class="target-box target-prot">
+                      <span class="target-label">Protein</span>
+                      <strong id="targetProtein">—</strong>
+                      <span class="target-unit">grams / day</span>
+                    </div>
+                    <div class="target-box target-fat">
+                      <span class="target-label">Healthy Fat</span>
+                      <strong id="targetFat">—</strong>
+                      <span class="target-unit">grams / day</span>
+                    </div>
+                  </div>
+
+                  <div class="daily-vitamins-box">
+                    <h3>Your Daily Vitamin &amp; Hydration Needs</h3>
+                    <div id="dailyVitaminsList" class="vitamin-chip-grid"></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Food Scanner Card -->
+              <section class="card scanner-card" aria-labelledby="scannerHeading">
+                <div class="card-header">
+                  <div>
+                    <h2 id="scannerHeading">2. Scan Food Photo</h2>
+                    <p class="card-subtitle">Click a photo from your phone camera or upload any meal picture.</p>
+                  </div>
+                </div>
+
+                <div id="dropZone" class="drop-zone" tabindex="0" aria-label="Food photo drop zone">
+                  <div id="previewContainer" class="preview-container hidden">
+                    <img id="foodPreviewImg" alt="Uploaded meal preview" />
+                    <button type="button" id="clearPhotoBtn" class="btn btn-icon-close" aria-label="Remove photo">&times;</button>
+                  </div>
+
+                  <div id="uploadPlaceholder" class="upload-placeholder">
+                    <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" class="upload-icon">
+                      <rect x="6" y="12" width="36" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="2.5" />
+                      <path d="M17 12l2.5-4h9L31 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+                      <circle cx="24" cy="25" r="6" fill="none" stroke="currentColor" stroke-width="2.5" />
+                    </svg>
+                    <p><strong>Drop any meal photo here</strong> or choose an option below</p>
+                    <span class="hint-text">Supports JPEG, PNG, WebP &amp; phone camera shots</span>
+                  </div>
+                </div>
+
+                <div class="capture-actions">
+                  <label class="btn btn-primary capture-btn" for="cameraInput">Click Photo (Camera)</label>
+                  <input type="file" id="cameraInput" accept="image/*" capture="environment" class="sr-only" />
+
+                  <label class="btn btn-secondary capture-btn" for="fileInput">Upload Any Photo</label>
+                  <input type="file" id="fileInput" accept="image/*" class="sr-only" />
+                </div>
+
+                <button type="button" id="analyzeBtn" class="btn btn-accent btn-full" disabled>
+                  Analyze Food &amp; Vitamins
+                </button>
+
+                <div class="demo-bar">
+                  <span>No photo handy? Try a sample meal:</span>
+                  <div class="demo-chips">
+                    <button type="button" class="demo-chip" data-sample="chicken-rice">Chicken &amp; Rice Bowl</button>
+                    <button type="button" class="demo-chip" data-sample="salmon-salad">Salmon &amp; Avocado Salad</button>
+                    <button type="button" class="demo-chip" data-sample="veggie-dal">Dal, Rice &amp; Greens</button>
+                  </div>
+                </div>
+
+                <details class="manual-entry-details">
+                  <summary>Quick Manual Meal Entry (no photo needed)</summary>
+                  <form id="manualMealForm" class="manual-meal-form">
+                    <div class="field">
+                      <label for="manualTitle">Meal Name</label>
+                      <input type="text" id="manualTitle" placeholder="e.g. Oats with Banana &amp; Almonds" required />
+                    </div>
+                    <div class="input-row">
+                      <div class="field">
+                        <label for="manualDate">Date</label>
+                        <input type="date" id="manualDate" required />
+                      </div>
+                      <div class="field">
+                        <label for="manualMealType">Meal Type</label>
+                        <select id="manualMealType">
+                          <option value="Breakfast">Breakfast</option>
+                          <option value="Lunch" selected>Lunch</option>
+                          <option value="Dinner">Dinner</option>
+                          <option value="Snack">Snack</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="input-row four-col">
+                      <div class="field">
+                        <label for="manualCalories">Calories</label>
+                        <input type="number" id="manualCalories" min="0" step="10" value="350" required />
+                      </div>
+                      <div class="field">
+                        <label for="manualCarbs">Carbs (g)</label>
+                        <input type="number" id="manualCarbs" min="0" step="1" value="45" required />
+                      </div>
+                      <div class="field">
+                        <label for="manualProtein">Protein (g)</label>
+                        <input type="number" id="manualProtein" min="0" step="1" value="18" required />
+                      </div>
+                      <div class="field">
+                        <label for="manualFat">Fat (g)</label>
+                        <input type="number" id="manualFat" min="0" step="1" value="10" required />
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-secondary btn-full">Save Manual Meal</button>
+                  </form>
+                </details>
+
+                <div id="scanAlert" class="alert hidden" role="status"></div>
+              </section>
+            </div>
+
+            <div class="right-col">
+              <section id="loadingCard" class="card loading-card hidden" aria-live="polite">
+                <div class="spinner" aria-hidden="true"></div>
+                <h3>Analyzing your meal photo...</h3>
+                <p>Identifying food items, macro percentages, and vitamin content via backend Gemini Vision API.</p>
+              </section>
+
+              <section id="emptyResultsCard" class="card empty-results-card">
+                <div class="empty-illustration" aria-hidden="true">🥗</div>
+                <h2>Ready to scan your food</h2>
+                <p>
+                  Save your <strong>height &amp; weight</strong> on the left and upload or snap any meal photo
+                  (or try a Sample Meal). You can log every meal directly to your daily progress database.
+                </p>
+              </section>
+
+              <section id="resultsCard" class="card results-card hidden" aria-live="polite">
+                <div class="results-header">
+                  <div>
+                    <span class="pill-badge pill-success" id="analysisModeBadge">AI Vision Analysis</span>
+                    <h2 id="mealTitle">Meal Breakdown</h2>
+                    <p id="mealSummaryNote" class="card-subtitle"></p>
+                  </div>
+                  <div class="calorie-badge">
+                    <strong id="mealCalories">0</strong>
+                    <span>kcal</span>
+                  </div>
+                </div>
+
+                <div class="macro-overview">
+                  <div class="donut-wrap" aria-label="Macro percentage chart">
+                    <svg viewBox="0 0 120 120" class="donut-svg">
+                      <circle cx="60" cy="60" r="46" class="donut-track" />
+                      <circle cx="60" cy="60" r="46" class="donut-seg seg-carb" id="ringCarb" />
+                      <circle cx="60" cy="60" r="46" class="donut-seg seg-prot" id="ringProt" />
+                      <circle cx="60" cy="60" r="46" class="donut-seg seg-fat" id="ringFat" />
+                    </svg>
+                    <div class="donut-center">
+                      <span class="donut-title">Macros</span>
+                      <strong id="donutMainPct">100%</strong>
+                    </div>
+                  </div>
+
+                  <div class="macro-bars">
+                    <div class="macro-row">
+                      <div class="macro-row-head">
+                        <span class="dot dot-carb"></span>
+                        <strong>Carbohydrates</strong>
+                        <span class="macro-val" id="resCarbsVal">0g (0%)</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill fill-carb" id="barCarb"></div></div>
+                    </div>
+
+                    <div class="macro-row">
+                      <div class="macro-row-head">
+                        <span class="dot dot-prot"></span>
+                        <strong>Protein</strong>
+                        <span class="macro-val" id="resProteinVal">0g (0%)</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill fill-prot" id="barProt"></div></div>
+                    </div>
+
+                    <div class="macro-row">
+                      <div class="macro-row-head">
+                        <span class="dot dot-fat"></span>
+                        <strong>Fat</strong>
+                        <span class="macro-val" id="resFatVal">0g (0%)</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill fill-fat" id="barFat"></div></div>
+                    </div>
+
+                    <div class="macro-row">
+                      <div class="macro-row-head">
+                        <span class="dot dot-vit"></span>
+                        <strong>Vitamin Richness</strong>
+                        <span class="macro-val" id="resVitScoreVal">0%</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill fill-vit" id="barVit"></div></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Record to Backend Controls -->
+                <div class="section-block log-controls-box">
+                  <div class="log-controls-grid">
+                    <div class="field">
+                      <label for="logDateInput">Log Date</label>
+                      <input type="date" id="logDateInput" />
+                    </div>
+                    <div class="field">
+                      <label for="logMealTypeSelect">Meal</label>
+                      <select id="logMealTypeSelect">
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Lunch" selected>Lunch</option>
+                        <option value="Dinner">Dinner</option>
+                        <option value="Snack">Snack</option>
+                      </select>
+                    </div>
+                    <button type="button" id="logMealBtn" class="btn btn-primary">+ Save to Daily Progress</button>
+                  </div>
+                </div>
+
+                <div class="section-block">
+                  <h3>Detected Foods &amp; Nutrient Classification</h3>
+                  <div id="detectedItemsList" class="detected-items-grid"></div>
+                </div>
+
+                <div class="section-block">
+                  <h3>Vitamins &amp; Minerals in This Meal (% Daily Value)</h3>
+                  <div id="mealVitaminsList" class="vitamins-grid"></div>
+                </div>
+
+                <div class="section-block personal-match-box">
+                  <h3>Compared to Your Daily Needs</h3>
+                  <p id="personalMatchHint" class="card-subtitle"></p>
+                  <div id="personalMatchGrid" class="personal-match-grid"></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: TODAY'S PROGRESS & CHECK-IN -->
+        <section id="panel-today" role="tabpanel" aria-labelledby="tab-today" class="tab-panel" hidden>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Daily Nutrition &amp; Wellness Tracker</h2>
+                <p class="card-subtitle">All meals and daily check-ins are persisted in your SQLite backend.</p>
+              </div>
+              <div class="date-toolbar">
+                <label for="trackerDateInput" class="sr-only">Viewing Date</label>
+                <input type="date" id="trackerDateInput" />
+              </div>
+            </div>
+            <div id="dailyProgressSummary" class="daily-progress-grid"></div>
+          </div>
+
+          <div class="today-grid">
+            <section class="card" aria-labelledby="loggedMealsHeading">
+              <div class="card-header">
+                <div>
+                  <h2 id="loggedMealsHeading">Meals Logged</h2>
+                  <p class="card-subtitle" id="loggedMealsCount">0 meals</p>
+                </div>
+                <button type="button" id="clearLogBtn" class="btn btn-ghost btn-sm">Reset Day</button>
+              </div>
+              <div id="mealHistoryList" class="meal-history-list">
+                <p class="muted-empty">No meals logged for this date yet.</p>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="checkinHeading">
+              <div class="card-header">
+                <div>
+                  <h2 id="checkinHeading">Daily Body &amp; Wellness Check-in</h2>
+                  <p class="card-subtitle">Record weight, hydration, steps, and how you felt today.</p>
+                </div>
+              </div>
+
+              <button type="button" id="quickWaterBtn" class="btn btn-secondary btn-full">💧 +250 ml Water Glass</button>
+
+              <form id="checkinForm" class="checkin-form">
+                <div class="input-row">
+                  <div class="field">
+                    <label for="checkinWeight">Weight (kg)</label>
+                    <input type="number" id="checkinWeight" min="25" max="300" step="0.1" placeholder="68.0" />
+                  </div>
+                  <div class="field">
+                    <label for="checkinWater">Water (ml)</label>
+                    <input type="number" id="checkinWater" min="0" max="10000" step="50" value="0" />
+                  </div>
+                </div>
+                <div class="input-row">
+                  <div class="field">
+                    <label for="checkinSteps">Steps</label>
+                    <input type="number" id="checkinSteps" min="0" max="100000" step="500" value="0" />
+                  </div>
+                  <div class="field">
+                    <label for="checkinMood">Feeling</label>
+                    <select id="checkinMood">
+                      <option value="Energized">Energized</option>
+                      <option value="Balanced" selected>Balanced</option>
+                      <option value="Great">Great</option>
+                      <option value="Tired">Tired</option>
+                      <option value="Hungry">Hungry</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="checkinNotes">Daily Notes</label>
+                  <textarea id="checkinNotes" rows="3" placeholder="Workout, energy levels, sleep, cravings..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Save Daily Check-in</button>
+                <div id="checkinAlert" class="alert info hidden" role="status"></div>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <!-- TAB 3: HISTORY & TRENDS -->
+        <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="tab-panel" hidden>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Progress History &amp; Trends</h2>
+                <p class="card-subtitle">Review calories, macros, weight, and hydration over time.</p>
+              </div>
+              <div class="history-controls">
+                <select id="historyWindowSelect" aria-label="History window">
+                  <option value="7">Last 7 Days</option>
+                  <option value="14">Last 14 Days</option>
+                  <option value="30" selected>Last 30 Days</option>
+                  <option value="all">All Time</option>
+                </select>
+                <button type="button" id="downloadCsvBtn" class="btn btn-secondary btn-sm">Download CSV</button>
+              </div>
+            </div>
+
+            <div id="historyKpiGrid" class="daily-progress-grid"></div>
+
+            <div class="charts-grid">
+              <div class="chart-card">
+                <h3>Daily Calorie Intake vs. Target</h3>
+                <div id="caloriesChart" class="svg-chart-box"></div>
+              </div>
+              <div class="chart-card">
+                <h3>Daily Macros &amp; Weight</h3>
+                <div id="macrosWeightChart" class="svg-chart-box"></div>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <h3 id="historyTableCaption">Daily Progress Log</h3>
+              <div tabindex="0" role="region" aria-labelledby="historyTableCaption" class="table-wrapper">
+                <table class="history-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Meals</th>
+                      <th>Calories</th>
+                      <th>Carbs</th>
+                      <th>Protein</th>
+                      <th>Fat</th>
+                      <th>Weight</th>
+                      <th>Water</th>
+                      <th>Steps</th>
+                      <th>Mood</th>
+                    </tr>
+                  </thead>
+                  <tbody id="historyTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <strong>HealthLens</strong> — Dedicated HTML/CSS/JS website backed by Starlette + SQLite.
+        Nutritional estimates are AI-assisted approximations for informational wellness tracking.
+      </p>
+    </footer>
+  </div>
+
+  <!-- Native Dialog: API Key Setup -->
+  <dialog id="apiKeyDialog" class="modal-dialog" closedby="any" aria-labelledby="apiDialogTitle">
+    <form method="dialog" class="modal-card" id="apiKeyForm">
+      <div class="modal-head">
+        <h1 id="apiDialogTitle">Gemini API Key Setup</h1>
+        <button type="button" id="closeApiDialogBtn" class="btn btn-ghost btn-sm" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc" id="apiKeyServerStatus">
+        Enter your Google AI Studio Gemini API key to analyze custom meal photos through the backend,
+        or configure <code>GEMINI_API_KEY</code> on the server.
+      </p>
+      <div class="field">
+        <label for="apiKeyInput">Google Gemini API Key (optional if set on server)</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" autofocus />
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="removeApiKeyBtn" class="btn btn-ghost">Clear Browser Key</button>
+        <button type="submit" class="btn btn-primary">Save Key</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Dialog: Backup & Restore -->
+  <dialog id="backupDialog" class="modal-dialog" closedby="any" aria-labelledby="backupDialogTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h1 id="backupDialogTitle">Backup &amp; Restore Progress</h1>
+        <button type="button" id="closeBackupDialogBtn" class="btn btn-ghost btn-sm" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Export your profile, logged meals, and daily check-ins as a portable JSON file, or restore a previous backup.
+      </p>
+      <a id="downloadBackupLink" href="/api/backup?user=me" class="btn btn-primary btn-full" download>Download JSON Backup</a>
+      <div class="field">
+        <label for="restoreFileInput">Restore from JSON Backup</label>
+        <input type="file" id="restoreFileInput" accept="application/json,.json" />
+      </div>
+      <div id="backupStatusAlert" class="alert info hidden" role="status"></div>
+    </div>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
